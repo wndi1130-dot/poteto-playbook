@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  rust-and-hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Rust fmt check
+        working-directory: tools/poteto-sync
+        run: cargo fmt --check
+
+      - name: Rust clippy (-D warnings)
+        working-directory: tools/poteto-sync
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Rust tests
+        working-directory: tools/poteto-sync
+        run: cargo test
+
+      - name: Skill frontmatter and personal-path hygiene check
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+
+          root = pathlib.Path(".")
+          skills = [
+              root / "skills/poteto-playbook/SKILL.md",
+              root / "skills/lauren-review/SKILL.md",
+          ]
+          for s in skills:
+              text = s.read_text(encoding="utf-8")
+              assert text.startswith("---\n"), f"{s}: missing YAML frontmatter"
+              parts = text.split("---\n", 2)
+              assert len(parts) >= 3 and "name:" in parts[1] and "description:" in parts[1], f"{s}: invalid frontmatter"
+
+          bad = re.compile(r"(?:[A-Z]:[\\/]Users[\\/]|/Users/[a-zA-Z0-9._-]+/)")
+          leaks = []
+          for p in root.rglob("*"):
+              if not p.is_file():
+                  continue
+              if any(part in {".git", "target", ".local_sources"} for part in p.parts):
+                  continue
+              if p.as_posix().endswith(".github/workflows/ci.yml"):
+                  continue
+              if p.suffix in {".md", ".rs", ".toml", ".yml", ".yaml", ".py", ".ps1", ".json"}:
+                  txt = p.read_text(encoding="utf-8", errors="ignore")
+                  if bad.search(txt):
+                      leaks.append(str(p))
+          if leaks:
+              print("Personal path leaks found:", leaks)
+              sys.exit(1)
+          print("Hygiene check passed: 2 skills valid, 0 personal path leaks.")
+          PY

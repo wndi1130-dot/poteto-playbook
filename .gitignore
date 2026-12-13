@@ -1,0 +1,17 @@
+# Rust build artifacts
+/tools/poteto-sync/target/
+**/*.rs.bk
+
+# Local private references, scratch, and lock/backup files
+/.local_sources/
+/corpus/raw/
+/corpus/.poteto-sync.lock
+/corpus/*.bak
+/corpus/*.tmp
+/00_인계.md
+
+# Python cache
+**/__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

@@ -1,0 +1,42 @@
+name: Sync @poteto Corpus
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build poteto-sync
+        working-directory: tools/poteto-sync
+        run: cargo build --release
+
+      - name: Sync latest public @poteto posts and articles
+        run: |
+          ./tools/poteto-sync/target/release/poteto-sync sync \
+            --corpus ./corpus \
+            --latest-md ./skills/poteto-playbook/references/05-latest-tips.md \
+            --ttl-hours 0 \
+            --force \
+            --json
+
+      - name: Commit corpus update if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet -- corpus/ skills/poteto-playbook/references/05-latest-tips.md; then
+            git add corpus/ skills/poteto-playbook/references/05-latest-tips.md
+            git commit -m "chore(corpus): sync latest @poteto posts and tips"
+            git push
+          else
+            echo "No new @poteto items to commit."
+          fi
