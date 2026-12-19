@@ -1,11 +1,11 @@
 {
   "status": "synced",
-  "last_attempt_epoch": 1797584255,
-  "last_success_epoch": 1797584255,
+  "last_attempt_epoch": 1797669931,
+  "last_success_epoch": 1797669931,
   "newest_id": "2131975387907523067",
   "total_records": 385,
   "total_articles": 8,
-  "profile_tweet_count": 8663,
+  "profile_tweet_count": 8676,
   "last_new_count": 0,
   "last_error": null
 }
