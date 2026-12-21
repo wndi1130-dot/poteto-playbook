@@ -1,11 +1,11 @@
 {
-  "status": "synced",
-  "last_attempt_epoch": 1797756580,
+  "status": "rate_limited",
+  "last_attempt_epoch": 1797846677,
   "last_success_epoch": 1797756580,
   "newest_id": "2131975387907523067",
   "total_records": 385,
   "total_articles": 8,
   "profile_tweet_count": 8680,
   "last_new_count": 0,
-  "last_error": null
+  "last_error": "Rate limited; retry after 5s"
 }
