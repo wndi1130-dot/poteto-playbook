@@ -159,6 +159,8 @@ pub struct TweetRecord {
     pub signal_score: u32,
     #[serde(default)]
     pub fetched_at_epoch: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub captured_via: Option<String>,
 }
 
 fn default_category() -> TipCategory {
@@ -171,6 +173,8 @@ pub enum SyncStatus {
     NeverSynced,
     Synced,
     CachedFresh,
+    StaleSuspected,
+    Imported,
     OfflineDegraded,
     RateLimited,
     Hydrated,
@@ -637,6 +641,7 @@ pub fn normalize_fx_tweet(
         category: TipCategory::General,
         signal_score: 0,
         fetched_at_epoch,
+        captured_via: None,
     };
 
     let (cat, score) = classify_record(&rec);
@@ -676,6 +681,9 @@ pub fn classify_record(rec: &TweetRecord) -> (TipCategory, u32) {
         "ci ",
         "test",
         "refactor",
+        "rewrite",
+        "counting prs",
+        "mechanical checks",
         "delete half",
     ];
     let prompt_terms = [
@@ -714,10 +722,13 @@ pub fn classify_record(rec: &TweetRecord) -> (TipCategory, u32) {
         "deepcoding",
         "vibecoding",
         "supervis",
+        "understand it deeply",
         "high output management",
     ];
     let lexicon_terms = [
         "learn new words",
+        "learn more words",
+        "diegetic ui",
         "coyote time",
         "hitstop",
         "linearizability",
@@ -757,7 +768,7 @@ pub fn classify_record(rec: &TweetRecord) -> (TipCategory, u32) {
         score = score.saturating_add(1);
     }
 
-    let category = if lexicon_h >= 2 {
+    let category = if lexicon_h >= 2 || (lexicon_h == 1 && total_kw == 1) {
         TipCategory::Lexicon
     } else if total_kw == 0 {
         TipCategory::General

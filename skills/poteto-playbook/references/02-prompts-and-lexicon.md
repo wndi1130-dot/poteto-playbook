@@ -8,7 +8,11 @@ These are original prompt examples. The [source index](04-supersession-and-sourc
 > Restate what the caller needs and what would count as success. Trace one example from input to the final record. Separate what the code does from why the old decision was made. Leave my theory of the cause out of the first pass.
 
 Use `how` for a runtime trace and `why` for the originating change, its constraint and whether that constraint still holds.
-For a fuzzy request, offer a sharper acceptance test. Preserve the user's actual constraints.
+For a fuzzy request, ask the agent for two terms that would lead to different designs. Use `/reframe` to name the intended effect and `/sharpen` to turn it into an observable test. These are prompt patterns when no commands are installed.
+
+> “The screen is cluttered” could mean fewer controls or a *diegetic UI*. If the goal is immersion, show remaining charge on the tool in the scene. Can the player read it while moving with the overlay off?
+
+If an expert brief prescribes every step, separate hard constraints from the author's hunches. Keep the charge visible and preserve accessibility. Leave the rendering technique open unless the user requires one.
 
 ## Delusional prompts | 목표를 크게 잡기
 
@@ -35,6 +39,8 @@ Send performance claims to the [benchmark checklist](01-default-review-mode.md#5
 
 ## Rageprompting and parallel arena exploration | 병렬 후보 비교
 
+When the shape is still unknown, try a rough pass before scoring. List the obvious layouts, set them aside and put several deliberately different throwaway sketches behind one switcher. Pick a useful detail, such as where the eye lands first, and refine it into a candidate. Keep the sketches disposable. The comparison below starts once you can name what should improve.
+
 Use intensity to specify hard cases, bounds and a stop condition. Keep the task reproducible.
 
 > Give me three independent versions of this interaction. Replay the same input trace at two frame rates. Save the first dropped input as a seed. Pick the version that responds fastest without breaking the timing contract.
@@ -47,7 +53,7 @@ Use intensity to specify hard cases, bounds and a stop condition. Keep the task 
 
 ## Precision engineering lexicon | 현상을 정확히 부르기
 
-Use `reframe` when "better" hides the real issue. Choose the term that changes the test.
+Choose the term that changes the test.
 The first twelve terms follow the December 2 vocabulary list. The probes are examples.
 
 | When you see this | Ask for | Check it this way |

@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 use clap::{Parser, Subcommand};
+use poteto_sync::import::run_import;
 use poteto_sync::storage::{
     load_state, load_tweets, validate_external_output_path, write_full_digest, write_latest_tips_md,
 };
@@ -32,6 +33,9 @@ enum Commands {
         latest_md: Option<PathBuf>,
         #[arg(long, default_value_t = 6)]
         ttl_hours: u64,
+        /// Suspect stale discovery when no posts were added and the newest is older than this.
+        #[arg(long, default_value_t = 48)]
+        stale_hours: u64,
         #[arg(long)]
         force: bool,
         #[arg(long, default_value_t = 30)]
@@ -58,7 +62,18 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
-    /// Generate Markdown digest and latest-tips summary from the local hydrated corpus.
+    /// Merge an external X search export offline, reporting rejected lines and duplicates.
+    Import {
+        #[arg(long)]
+        jsonl: PathBuf,
+        #[arg(long)]
+        corpus: PathBuf,
+        #[arg(long)]
+        latest_md: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Generate Markdown digest and latest-tips summary from the local corpus.
     Digest {
         #[arg(long)]
         corpus: PathBuf,
@@ -87,6 +102,7 @@ fn main() -> ExitCode {
             corpus,
             latest_md,
             ttl_hours,
+            stale_hours,
             force,
             max_new,
             delay_ms,
@@ -99,6 +115,7 @@ fn main() -> ExitCode {
                     corpus_dir: &corpus,
                     latest_md: latest_md.as_deref(),
                     ttl_hours,
+                    stale_hours,
                     force,
                     max_new,
                     delay_ms,
@@ -153,6 +170,30 @@ fn main() -> ExitCode {
             }
             Err(e) => Err(e.into()),
         },
+        Commands::Import {
+            jsonl,
+            corpus,
+            latest_md,
+            json,
+        } => run_import(&jsonl, &corpus, latest_md.as_deref(), clock.now_epoch()).and_then(
+            |report| {
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&report)?);
+                } else {
+                    for rejection in &report.rejected {
+                        eprintln!("Line {} rejected: {}", rejection.line, rejection.reason);
+                    }
+                    println!(
+                        "Imported={} duplicates={} rejected={} total={}",
+                        report.imported,
+                        report.duplicates,
+                        report.rejected.len(),
+                        report.total_records
+                    );
+                }
+                Ok(())
+            },
+        ),
         Commands::Digest {
             corpus,
             out,
