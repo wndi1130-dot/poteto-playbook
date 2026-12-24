@@ -261,9 +261,21 @@ pub struct SyncOptions<'a> {
     pub corpus_dir: &'a Path,
     pub latest_md: Option<&'a Path>,
     pub ttl_hours: u64,
+    pub stale_hours: u64,
     pub force: bool,
     pub max_new: usize,
     pub delay_ms: u64,
+}
+
+fn stale_reason(records: &[TweetRecord], added: usize, now: i64, hours: u64) -> Option<String> {
+    if added != 0 {
+        return None;
+    }
+    let newest = records.iter().max_by_key(|r| r.created_timestamp)?;
+    let age = i128::from(now) - i128::from(newest.created_timestamp);
+    (age > i128::from(hours) * 3600).then(|| {
+        format!("No new posts; newest post {} is {age}s old, exceeding {hours}h. Discovery may be stale.", newest.id)
+    })
 }
 
 pub fn run_sync<H: HttpClient, C: Clock>(
@@ -285,7 +297,9 @@ pub fn run_sync<H: HttpClient, C: Clock>(
         && state.total_articles == existing_articles;
 
     if state_consistent
+        && state.status == SyncStatus::Synced
         && should_skip_by_ttl(state.last_success_epoch, now, opts.ttl_hours, opts.force)
+        && stale_reason(&existing, state.last_new_count, now, opts.stale_hours).is_none()
     {
         return Ok(SyncReport {
             status: SyncStatus::CachedFresh,
@@ -460,10 +474,13 @@ pub fn run_sync<H: HttpClient, C: Clock>(
     };
 
     let all_new_failed = attempted > 0 && newly_hydrated == 0 && failed_ids > 0;
+    let stale = stale_reason(&merged, newly_hydrated, now, opts.stale_hours);
     let status = if hit_rate_limit {
         SyncStatus::RateLimited
     } else if all_new_failed {
         SyncStatus::OfflineDegraded
+    } else if stale.is_some() {
+        SyncStatus::StaleSuspected
     } else {
         SyncStatus::Synced
     };
@@ -483,7 +500,7 @@ pub fn run_sync<H: HttpClient, C: Clock>(
             "{failed_ids} item(s) failed during sync; {newly_hydrated} succeeded"
         ))
     } else {
-        None
+        stale
     };
 
     state = SyncState {
@@ -510,12 +527,16 @@ pub fn run_sync<H: HttpClient, C: Clock>(
         newest_id: state.newest_id,
         profile_tweet_count: state.profile_tweet_count,
         message: format!(
-            "Sync {:?}: discovered={} newly_hydrated={} failed={} total={}",
+            "Sync {:?}: discovered={} newly_hydrated={} failed={} total={}{}",
             status,
             discovered.len(),
             newly_hydrated,
             failed_ids,
-            merged.len()
+            merged.len(),
+            state
+                .last_error
+                .map(|reason| format!(" — {reason}"))
+                .unwrap_or_default()
         ),
     })
 }

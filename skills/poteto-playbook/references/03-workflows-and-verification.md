@@ -29,6 +29,7 @@ Finish by counting old callers, checking the removal of the old API and rerunnin
 ## Create a verification skill | 실제 제품 경로
 
 Read the build scripts, tests and existing drivers. Select the entry point a user actually touches.
+When reviewers repeatedly check the same path by hand, put a runnable example and its failure check beside the code. Have the agent run it before handoff. Confirm the repository's normal check command catches a deliberately broken case.
 Write a project-local `verify-<app>` skill with a trigger naming the app and changed behavior.
 
 | Section | Discover and record |
@@ -45,6 +46,8 @@ List untested routes and differences between stand-ins and the target environmen
 Keep the skill in draft until the full launch-to-cleanup cycle works. Refresh the map when entry points change.
 
 ## Formal checks
+
+Once a candidate works, spend the next tokens on the weakest unverified claim. Drive a visible interaction through the UI, model competing transitions in TLA+, or prove a precisely stated theorem in Lean. Pick the check whose failure would change the decision.
 
 Choose a costly promise that ordinary tests seldom exercise. State the harm, property, assumptions and code symbols.
 Use the least expensive method that answers the question.
@@ -74,6 +77,7 @@ For example, compare a queue that owns retry state with a pure reducer plus a du
 Run the same retry and recovery scenario through each. Choose the shape with one owner per fact and the least caller knowledge.
 Prototype the uncertain assumption. Record the rejected shape and deciding observation.
 Repeated exceptions, duplicated state or callers reaching through a boundary reopen the sketch.
+If every patch duplicates the same workaround, include a refactor or rewrite among the candidates. Replay existing callers and a failure against both designs. Count migration and rollback costs before choosing the replacement.
 Use the [arena](02-prompts-and-lexicon.md) for a contested design. Plan delivery after the shape survives the probe.
 
 ## correct | 반복 실수 제거
@@ -96,6 +100,8 @@ Keep evidence and enforcement pointers in the audit report. Retire redundant ins
 
 ## Software factories and individual excellence
 
+Treat an outlying PR count as a question. What projects shipped, how well did they work, and which practice could another team reproduce? Check completions, user outcomes and defects before recommending the practice. Keep PR volume out of delivery targets.
+
 At the next repeated intervention, identify the engineer who can change the responsible boundary.
 Give that person a reproducible example. Compare intervention rate and escaped defects before and after the change.
 Share the resulting check across teams where the same contract holds. A central service earns adoption by a measured improvement on that task.
@@ -105,6 +111,8 @@ Try an invalid transition and inspect the feedback an agent receives. Prefer a l
 A language migration needs evidence from representative work, including costs to callers.
 
 ## Fresh contexts
+
+For authorized handoffs, give each agent a name and one role. Have it restate the goal and success check before committing to a design. For a reversible choice, let it research the options, pick a default and give the deciding evidence. Keep decisions that need permission with the owner.
 
 For independent exploration, give each authorized fresh subagent one question, the same pinned inputs, an output boundary and a check.
 Send file pointers and a small reproduction. Keep bulk logs outside the main conversation.

@@ -202,6 +202,58 @@ fn normalize_rejects_missing_author_id_mismatch_and_empty_article() {
 }
 
 #[test]
+fn stale_discovery_cannot_be_hidden_by_a_recent_success() {
+    let tmp = TempDir::new().unwrap();
+    let corpus = tmp.path();
+    let published = 1_797_137_517;
+    let clock = FakeClock::new(published + 48 * 3600);
+    std::fs::write(
+        tweets_jsonl_path(corpus),
+        r#"{"id":"2131975387907523067","url":"https://x.com/poteto/status/2131975387907523067","author":"poteto","created_at":"2026-12-13T04:51:57Z","created_timestamp":1797137517,"text":"reply"}"#,
+    ).unwrap();
+    let mut http = FakeHttp::new();
+    http.ok(
+        SYNDICATION_URL,
+        r#"<script id="__NEXT_DATA__">{"props":{"pageProps":{"timeline":{"entries":[{"content":{"tweet":{"id_str":"2131975387907523067","user":{"screen_name":"poteto"}}}}]}}}}</script>"#,
+    );
+    let mut opts = SyncOptions {
+        corpus_dir: corpus,
+        latest_md: None,
+        ttl_hours: 6,
+        stale_hours: 48,
+        force: false,
+        max_new: 5,
+        delay_ms: 0,
+    };
+    let sync = |opts: &SyncOptions<'_>| run_sync(&http, &clock, opts).unwrap();
+    assert_eq!(sync(&opts).status, SyncStatus::Synced);
+    let success = clock.now_epoch();
+    clock.set(success + 1);
+    let report = sync(&opts);
+    assert_eq!(
+        serde_json::to_value(&report).unwrap()["status"],
+        "stale_suspected"
+    );
+    assert!(report.message.contains("48h"));
+    let state = load_state(corpus).unwrap();
+    assert_eq!(state.status, report.status);
+    assert!(state.last_error.unwrap().contains("48h"));
+    assert_eq!(state.last_success_epoch, Some(success));
+    opts.force = true;
+    assert_eq!(sync(&opts).status, report.status);
+    opts.force = false;
+    assert_eq!(sync(&opts).status, report.status);
+    opts.stale_hours = 49;
+    assert_eq!(sync(&opts).status, SyncStatus::Synced);
+    assert_eq!(sync(&opts).status, SyncStatus::CachedFresh);
+    opts.stale_hours = 1;
+    clock.set(1_797_729_933);
+    assert_eq!(sync(&opts).status, SyncStatus::StaleSuspected);
+    opts.stale_hours = u64::MAX;
+    assert_eq!(sync(&opts).status, SyncStatus::Synced);
+}
+
+#[test]
 fn sync_enforces_max_new_degrades_on_all_errors_and_self_heals_links() {
     let tmp = TempDir::new().expect("tempdir");
     let corpus = tmp.path().join("로렌탄 코퍼스 테스트");
@@ -232,6 +284,7 @@ fn sync_enforces_max_new_degrades_on_all_errors_and_self_heals_links() {
             corpus_dir: &corpus,
             latest_md: Some(&latest_md),
             ttl_hours: 6,
+            stale_hours: 48,
             force: false,
             max_new: 5,
             delay_ms: 0,
@@ -267,6 +320,7 @@ fn sync_enforces_max_new_degrades_on_all_errors_and_self_heals_links() {
             corpus_dir: &corpus,
             latest_md: Some(&latest_md),
             ttl_hours: 6,
+            stale_hours: 48,
             force: false,
             max_new: 1,
             delay_ms: 0,
@@ -285,6 +339,7 @@ fn sync_enforces_max_new_degrades_on_all_errors_and_self_heals_links() {
             corpus_dir: &corpus,
             latest_md: Some(&latest_md),
             ttl_hours: 6,
+            stale_hours: 48,
             force: true,
             max_new: 5,
             delay_ms: 0,
@@ -306,6 +361,7 @@ fn sync_enforces_max_new_degrades_on_all_errors_and_self_heals_links() {
             corpus_dir: &corpus,
             latest_md: Some(&latest_md),
             ttl_hours: 6,
+            stale_hours: 48,
             force: false,
             max_new: 5,
             delay_ms: 0,
@@ -326,6 +382,7 @@ fn sync_enforces_max_new_degrades_on_all_errors_and_self_heals_links() {
             corpus_dir: &corpus,
             latest_md: Some(&latest_md),
             ttl_hours: 6,
+            stale_hours: 48,
             force: false,
             max_new: 5,
             delay_ms: 0,

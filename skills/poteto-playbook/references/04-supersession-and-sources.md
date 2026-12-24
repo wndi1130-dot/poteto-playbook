@@ -1,6 +1,6 @@
 # Supersession and sources | 출처와 변경 근거
 
-Lauren Tan (`@poteto`) is the author of the dated material below.
+The dated sources are Lauren Tan's posts unless explicitly marked as reposts.
 This independent suite adapts her engineering methods for three hosts. Examples, Korean cues, host mappings and report fields are editorial adaptations.
 The [Recency-Wins Rule](../SKILL.md#recency-wins-rule) governs future updates.
 
@@ -44,8 +44,23 @@ Use the UTC date when comparing it with the feed.
 
 ## Primary source index
 
-The local digest lists 385 hydrated records, including eight articles and a selection of 273 high-signal posts and replies.
-The index cites the engineering decisions used here. Dates refer to the linked posts. Quoted third-party claims are excluded.
+The December 20 snapshot contains 385 hydrated records (including eight articles) and 61 X search captures. Search text may be incomplete.
+Dates are UTC. For a repost the link and date identify the captured repost. The original publication time and any linked talk or guide were not independently checked.
+
+### December 14–19, 2026 | Compatible refinements
+
+These decisions preserve the earlier guidance. The [December 2 vocabulary list](https://x.com/poteto/status/2128224903812006072) helps describe the outcome. The [December 12 comparison](https://x.com/poteto/status/2131783153215766591) still applies when choosing what to ship.
+
+| UTC and source | Decision in this suite |
+| --- | --- |
+| Dec 14 [01:00](https://x.com/poteto/status/2132279637657235527), [01:04](https://x.com/poteto/status/2132280461514924209), [07:07](https://x.com/poteto/status/2132371862160347289) and [07:15](https://x.com/poteto/status/2132373899623178489) | Use the clarification to interpret “learn more words.” In [02](02-prompts-and-lexicon.md), use `/reframe` and `/sharpen` to specify the effect. Leave room for a different implementation. |
+| Dec 15 [repost of @build](https://x.com/poteto/status/2132686599775539602) | Put a runnable verification path and mechanical checks in the repository before scaling handoffs. |
+| Dec 15 [repost of @0xaneri](https://x.com/poteto/status/2132903442490527817) | A viewer's recap of a 4½-hour stream. Use named roles and a restatement of the task. Ask for vocabulary when stuck and delegate research and reversible defaults within scope. |
+| Dec 16 [00:10](https://x.com/poteto/status/2132991639727849748) | Explore deliberately rough alternatives before scoring. Select promising details, then test the refined candidate. |
+| Dec 17 [03:07](https://x.com/poteto/status/2133398629218210138) | Use PR outliers to start a conversation about finished work and quality. Volume alone cannot establish productivity or a recurring mistake. |
+| Dec 17 [19:52](https://x.com/poteto/status/2133651519618895892) and Dec 18 [03:53](https://x.com/poteto/status/2133772718067925321) | Consider a rewrite or refactor when comparing designs. The short second post supplies no general threshold for replacing code. |
+| Dec 19 [repost of @aiDotEngineer](https://x.com/poteto/status/2134381263947722882) | This talk summary informs how to spend the next verification effort in [03](03-workflows-and-verification.md). Select UI tests, TLA+ or Lean according to the claim. |
+| Dec 19 [22:11](https://x.com/poteto/status/2134411245658964424) | Lauren describes a future goal. [01](01-default-review-mode.md) turns deep understanding into a prediction checked against real behavior. Required review remains in force. |
 
 ### All eight X Articles
 

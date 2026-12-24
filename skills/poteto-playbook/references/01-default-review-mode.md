@@ -10,6 +10,7 @@ Use [source notes](04-supersession-and-sources.md) for dates and [workflows](03-
 - Follow a real caller across the changed boundary. Check an indirect consumer such as a saved record, older client, queued job or cache.
 - Identify the one fact the change depends on. Try to falsify it through that consumer. A call graph only identifies where to look.
 - Compare base and candidate under the same conditions. Separate introduced defects, pre-existing behavior and untested risks.
+- Before relying on a summary, explain who owns the state, predict what a failed retry will leave behind and check the prediction against a trace. Read the relevant code wherever the explanation breaks down. Keep required human review in place.
 
 ## 2. Inverted Pyramid Placement Check
 
