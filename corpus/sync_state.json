@@ -1,11 +1,11 @@
 {
-  "status": "rate_limited",
-  "last_attempt_epoch": 1798070402,
+  "status": "stale_suspected",
+  "last_attempt_epoch": 1798104902,
   "last_success_epoch": 1797877166,
   "newest_id": "2134411245658964424",
   "total_records": 446,
   "total_articles": 8,
   "profile_tweet_count": 8697,
   "last_new_count": 0,
-  "last_error": "Rate limited; retry after 5s"
+  "last_error": "No new posts; newest post 2134411245658964424 is 386631s old, exceeding 48h. Discovery may be stale."
 }
