@@ -1,11 +1,11 @@
 {
-  "status": "stale_suspected",
-  "last_attempt_epoch": 1798191518,
-  "last_success_epoch": 1797877166,
-  "newest_id": "2134411245658964424",
-  "total_records": 446,
+  "status": "synced",
+  "last_attempt_epoch": 1798243208,
+  "last_success_epoch": 1798243208,
+  "newest_id": "2136515856964186314",
+  "total_records": 471,
   "total_articles": 8,
-  "profile_tweet_count": 8697,
+  "profile_tweet_count": 8705,
   "last_new_count": 0,
-  "last_error": "No new posts; newest post 2134411245658964424 is 473247s old, exceeding 48h. Discovery may be stale."
+  "last_error": null
 }

@@ -458,3 +458,112 @@ fn hydrate_does_not_suppress_sync_ttl_and_recovers_backup_and_lock_ownership() {
     });
     assert!(save_articles(&corpus, &t).is_err());
 }
+
+#[test]
+fn sync_all_404_is_stale_not_synced_and_truncation_notes_deferred() {
+    let tmp = TempDir::new().expect("tempdir");
+    let corpus = tmp.path().join("poteto-404-test");
+    let latest_md = corpus.join("latest.md");
+    let clock = FakeClock::new(1_800_000_000);
+
+    let mut http_404 = FakeHttp::new();
+    http_404.ok(
+        SYNDICATION_URL,
+        r#"<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"timeline":{"entries":[{"content":{"tweet":{"id_str":"2123159537016533493","user":{"screen_name":"poteto"}}}}]}}}}</script>"#,
+    );
+    http_404.status(
+        format!("{FXTWITTER_STATUS_BASE}/2123159537016533493"),
+        404,
+        None,
+    );
+    let r_missing = run_sync(
+        &http_404,
+        &clock,
+        &SyncOptions {
+            corpus_dir: &corpus,
+            latest_md: Some(&latest_md),
+            ttl_hours: 6,
+            stale_hours: 48,
+            force: false,
+            max_new: 5,
+            delay_ms: 0,
+        },
+    )
+    .expect("all 404 returns report");
+    assert_eq!(r_missing.status, SyncStatus::StaleSuspected);
+    assert_eq!(load_state(&corpus).expect("state").last_success_epoch, None);
+    assert!(
+        r_missing.message.contains("404/missing"),
+        "{}",
+        r_missing.message
+    );
+}
+
+#[test]
+fn multi_handle_sync_and_import_support_bcherny_and_reject_bad_handle() {
+    use poteto_sync::import::run_import_for_handle;
+    use poteto_sync::model::{
+        fxtwitter_profile_url, fxtwitter_status_base, normalize_handle, syndication_url,
+    };
+    use poteto_sync::sync::run_sync_for_handle;
+
+    assert!(normalize_handle("../evil").is_err());
+    assert_eq!(normalize_handle("@BCherny").unwrap(), "bcherny");
+
+    let tmp = TempDir::new().expect("tempdir");
+    let corpus = tmp.path().join("bcherny");
+    let latest_md = tmp.path().join("bcherny-latest.md");
+    let clock = FakeClock::new(1_800_000_000);
+
+    let mut http = FakeHttp::new();
+    http.ok(
+        syndication_url("bcherny"),
+        r#"<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"timeline":{"entries":[{"content":{"tweet":{"id_str":"2135821781680509089","user":{"screen_name":"bcherny"}}}}]}}}}</script>"#,
+    );
+    http.ok(
+        fxtwitter_profile_url("bcherny"),
+        r#"{"code":200,"user":{"screen_name":"bcherny","tweets":2714}}"#,
+    );
+    http.ok(
+        format!("{}/2135821781680509089", fxtwitter_status_base("bcherny")),
+        r#"{"code":200,"tweet":{"id":"2135821781680509089","text":"Use Auto Mode and CLAUDE.md verification loops in Projects.","author":{"screen_name":"bcherny"},"created_at":"2026-12-23T00:00:00Z","created_timestamp":1797984000,"likes":81000,"bookmarks":10000}}"#,
+    );
+
+    let rep = run_sync_for_handle(
+        &http,
+        &clock,
+        &SyncOptions {
+            corpus_dir: &corpus,
+            latest_md: Some(&latest_md),
+            ttl_hours: 6,
+            stale_hours: 48,
+            force: false,
+            max_new: 5,
+            delay_ms: 0,
+        },
+        "bcherny",
+    )
+    .expect("bcherny sync");
+    assert_eq!(rep.newly_hydrated, 1);
+    let md = std::fs::read_to_string(&latest_md).expect("latest md");
+    assert!(md.contains("`@bcherny`"));
+    assert!(md.contains("Auto Mode"));
+
+    let import_file = tmp.path().join("bcherny.jsonl");
+    std::fs::write(
+        &import_file,
+        "{\"url\":\"https://x.com/bcherny/status/2007179832300581177\",\"timestamp\":\"2026-01-02T00:00:00Z\",\"text\":\"Give Claude a way to verify its work in plan mode\"}\n{\"url\":\"https://x.com/poteto/status/2134680206749352047\",\"timestamp\":\"2026-12-20T00:00:00Z\",\"text\":\"wrong author\"}\n",
+    )
+    .unwrap();
+    let imp = run_import_for_handle(
+        &import_file,
+        &corpus,
+        Some(&latest_md),
+        1_800_000_000,
+        "bcherny",
+    )
+    .expect("bcherny import");
+    assert_eq!(imp.imported, 1);
+    assert_eq!(imp.rejected.len(), 1);
+    assert!(imp.rejected[0].reason.contains("bcherny"));
+}

@@ -1,14 +1,14 @@
 #![forbid(unsafe_code)]
 
 use crate::model::{
-    extract_status_id, is_strict_status_id, merge_records, normalize_fx_tweet,
-    parse_syndication_poteto_ids, should_skip_by_ttl, FxProfileResponse, FxStatusResponse,
-    SyncError, SyncReport, SyncState, SyncStatus, TweetRecord, FXTWITTER_PROFILE_URL,
-    FXTWITTER_STATUS_BASE, MAX_HTTP_RESPONSE_BYTES, SYNDICATION_URL,
+    extract_status_id, fxtwitter_profile_url, fxtwitter_status_base, is_strict_status_id,
+    merge_records, normalize_fx_tweet, normalize_handle, parse_syndication_ids, should_skip_by_ttl,
+    syndication_url, FxProfileResponse, FxStatusResponse, SyncError, SyncReport, SyncState,
+    SyncStatus, TweetRecord, MAX_HTTP_RESPONSE_BYTES,
 };
 use crate::storage::{
     load_state, load_tweets, save_articles, save_state, save_tweets, validate_external_output_path,
-    write_latest_tips_md, CorpusLock,
+    write_latest_tips_md_for_handle, CorpusLock,
 };
 use std::collections::{HashSet, VecDeque};
 use std::io::Read;
@@ -148,9 +148,10 @@ fn fetch_with_retry<H: HttpClient, C: Clock>(
     }
 }
 
-fn fetch_poteto_tweet<H: HttpClient, C: Clock>(
+fn fetch_handle_tweet<H: HttpClient, C: Clock>(
     http: &H,
     clock: &C,
+    handle: &str,
     id: &str,
 ) -> Result<Option<TweetRecord>, SyncError> {
     if !is_strict_status_id(id) {
@@ -158,7 +159,7 @@ fn fetch_poteto_tweet<H: HttpClient, C: Clock>(
             "Non-canonical status id: {id}"
         )));
     }
-    let url = format!("{FXTWITTER_STATUS_BASE}/{id}");
+    let url = format!("{}/{id}", fxtwitter_status_base(handle));
     let resp = fetch_with_retry(http, clock, &url)?;
     if resp.status == 404 || resp.status == 410 {
         return Ok(None);
@@ -199,14 +200,19 @@ fn fetch_poteto_tweet<H: HttpClient, C: Clock>(
         return Ok(None);
     };
     let rec = normalize_fx_tweet(fx, id, clock.now_epoch())?;
-    if !rec.author.eq_ignore_ascii_case("poteto") {
+    if !rec.author.eq_ignore_ascii_case(handle) {
         return Ok(None);
     }
     Ok(Some(rec))
 }
 
-fn fetch_profile_tweet_count<H: HttpClient, C: Clock>(http: &H, clock: &C) -> Option<u64> {
-    let resp = fetch_with_retry(http, clock, FXTWITTER_PROFILE_URL).ok()?;
+fn fetch_profile_tweet_count<H: HttpClient, C: Clock>(
+    http: &H,
+    clock: &C,
+    handle: &str,
+) -> Option<u64> {
+    let url = fxtwitter_profile_url(handle);
+    let resp = fetch_with_retry(http, clock, &url).ok()?;
     if resp.status != 200 {
         return None;
     }
@@ -215,7 +221,7 @@ fn fetch_profile_tweet_count<H: HttpClient, C: Clock>(http: &H, clock: &C) -> Op
     if !user
         .screen_name
         .as_deref()
-        .map(|s| s.eq_ignore_ascii_case("poteto"))
+        .map(|s| s.eq_ignore_ascii_case(handle))
         .unwrap_or(false)
     {
         return None;
@@ -223,14 +229,18 @@ fn fetch_profile_tweet_count<H: HttpClient, C: Clock>(http: &H, clock: &C) -> Op
     user.tweets
 }
 
-/// Collect any missing `@poteto` self-quotes or self-reply parents referenced by already-saved records.
+/// Collect any missing self-quotes or self-reply parents referenced by already-saved records.
 /// Makes self-link discovery self-healing across crashes and 429 interruptions without separate queue state.
-fn collect_missing_self_links(records: &[TweetRecord], known: &HashSet<String>) -> Vec<String> {
+fn collect_missing_self_links(
+    records: &[TweetRecord],
+    known: &HashSet<String>,
+    handle: &str,
+) -> Vec<String> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
     for rec in records {
         if let Some(q) = &rec.quote {
-            if q.author.eq_ignore_ascii_case("poteto")
+            if q.author.eq_ignore_ascii_case(handle)
                 && is_strict_status_id(&q.id)
                 && !known.contains(&q.id)
                 && seen.insert(q.id.clone())
@@ -241,7 +251,7 @@ fn collect_missing_self_links(records: &[TweetRecord], known: &HashSet<String>) 
         if rec
             .replying_to
             .as_deref()
-            .map(|u| u.eq_ignore_ascii_case("poteto"))
+            .map(|u| u.eq_ignore_ascii_case(handle))
             .unwrap_or(false)
         {
             if let Some(parent) = &rec.replying_to_status {
@@ -283,6 +293,17 @@ pub fn run_sync<H: HttpClient, C: Clock>(
     clock: &C,
     opts: &SyncOptions<'_>,
 ) -> Result<SyncReport, SyncError> {
+    run_sync_for_handle(http, clock, opts, "poteto")
+}
+
+pub fn run_sync_for_handle<H: HttpClient, C: Clock>(
+    http: &H,
+    clock: &C,
+    opts: &SyncOptions<'_>,
+    raw_handle: &str,
+) -> Result<SyncReport, SyncError> {
+    let handle = normalize_handle(raw_handle)?;
+    let syn_url = syndication_url(&handle);
     if let Some(latest_md) = opts.latest_md {
         validate_external_output_path(opts.corpus_dir, latest_md)?;
     }
@@ -319,7 +340,7 @@ pub fn run_sync<H: HttpClient, C: Clock>(
     }
 
     state.last_attempt_epoch = Some(now);
-    let syn_resp = match fetch_with_retry(http, clock, SYNDICATION_URL) {
+    let syn_resp = match fetch_with_retry(http, clock, &syn_url) {
         Ok(r) if r.status == 200 => r,
         Ok(r) => {
             let msg = format!("Syndication HTTP {}", r.status);
@@ -379,7 +400,7 @@ pub fn run_sync<H: HttpClient, C: Clock>(
         }
     };
 
-    let discovered = parse_syndication_poteto_ids(&syn_resp.body)?;
+    let discovered = parse_syndication_ids(&syn_resp.body, &handle)?;
     let known: HashSet<String> = existing.iter().map(|r| r.id.clone()).collect();
     let mut visited: HashSet<String> = known.clone();
     let mut queue: VecDeque<String> = VecDeque::new();
@@ -391,7 +412,7 @@ pub fn run_sync<H: HttpClient, C: Clock>(
         }
     }
     // Self-heal any previously interrupted self-links from existing records.
-    for id in collect_missing_self_links(&existing, &known) {
+    for id in collect_missing_self_links(&existing, &known, &handle) {
         if queued.insert(id.clone()) {
             queue.push_back(id);
         }
@@ -399,6 +420,7 @@ pub fn run_sync<H: HttpClient, C: Clock>(
 
     let mut incoming: Vec<TweetRecord> = Vec::new();
     let mut failed_ids = 0usize;
+    let mut not_found_ids = 0usize;
     let mut hit_rate_limit = false;
     let mut attempted = 0usize;
 
@@ -417,11 +439,11 @@ pub fn run_sync<H: HttpClient, C: Clock>(
         if attempted.is_multiple_of(20) {
             let _ = lock.heartbeat(clock.now_epoch());
         }
-        match fetch_poteto_tweet(http, clock, &id) {
+        match fetch_handle_tweet(http, clock, &handle, &id) {
             Ok(Some(rec)) => {
                 if incoming.len() + 1 < opts.max_new {
                     if let Some(q) = &rec.quote {
-                        if q.author.eq_ignore_ascii_case("poteto")
+                        if q.author.eq_ignore_ascii_case(&handle)
                             && is_strict_status_id(&q.id)
                             && !visited.contains(&q.id)
                             && queued.insert(q.id.clone())
@@ -432,7 +454,7 @@ pub fn run_sync<H: HttpClient, C: Clock>(
                     if rec
                         .replying_to
                         .as_deref()
-                        .map(|u| u.eq_ignore_ascii_case("poteto"))
+                        .map(|u| u.eq_ignore_ascii_case(&handle))
                         .unwrap_or(false)
                     {
                         if let Some(parent) = &rec.replying_to_status {
@@ -447,7 +469,9 @@ pub fn run_sync<H: HttpClient, C: Clock>(
                 }
                 incoming.push(rec);
             }
-            Ok(None) => {}
+            Ok(None) => {
+                not_found_ids += 1;
+            }
             Err(SyncError::RateLimited { .. }) => {
                 hit_rate_limit = true;
                 failed_ids += 1;
@@ -459,27 +483,30 @@ pub fn run_sync<H: HttpClient, C: Clock>(
         }
     }
 
+    let truncated_remaining = queue.len();
     let newly_hydrated = incoming.len();
     let merged = merge_records(existing, incoming);
     save_tweets(opts.corpus_dir, &merged)?;
     let total_articles = save_articles(opts.corpus_dir, &merged)?;
     if let Some(latest_md) = opts.latest_md {
-        write_latest_tips_md(latest_md, &merged, now, 35)?;
+        write_latest_tips_md_for_handle(latest_md, &merged, now, 35, &handle)?;
     }
 
     let profile_count = if hit_rate_limit {
         None
     } else {
-        fetch_profile_tweet_count(http, clock)
+        fetch_profile_tweet_count(http, clock, &handle)
     };
 
     let all_new_failed = attempted > 0 && newly_hydrated == 0 && failed_ids > 0;
+    let all_new_missing =
+        attempted > 0 && newly_hydrated == 0 && failed_ids == 0 && not_found_ids > 0;
     let stale = stale_reason(&merged, newly_hydrated, now, opts.stale_hours);
     let status = if hit_rate_limit {
         SyncStatus::RateLimited
     } else if all_new_failed {
         SyncStatus::OfflineDegraded
-    } else if stale.is_some() {
+    } else if all_new_missing || stale.is_some() {
         SyncStatus::StaleSuspected
     } else {
         SyncStatus::Synced
@@ -495,12 +522,31 @@ pub fn run_sync<H: HttpClient, C: Clock>(
         Some(format!(
             "All {failed_ids} hydration attempts failed; keeping prior last_success_epoch"
         ))
-    } else if failed_ids > 0 {
+    } else if all_new_missing {
         Some(format!(
-            "{failed_ids} item(s) failed during sync; {newly_hydrated} succeeded"
+            "All {not_found_ids} attempted item(s) returned 404/missing; keeping prior last_success_epoch"
         ))
     } else {
-        stale
+        let mut notes = Vec::new();
+        if failed_ids > 0 {
+            notes.push(format!(
+                "{failed_ids} item(s) failed during sync; {newly_hydrated} succeeded"
+            ));
+        }
+        if truncated_remaining > 0 {
+            notes.push(format!(
+                "Truncated by max_new={}: {truncated_remaining} queued item(s) deferred to next sync",
+                opts.max_new
+            ));
+        }
+        if let Some(s) = stale {
+            notes.push(s);
+        }
+        if notes.is_empty() {
+            None
+        } else {
+            Some(notes.join("; "))
+        }
     };
 
     state = SyncState {
@@ -555,6 +601,16 @@ pub fn run_hydrate<H: HttpClient, C: Clock>(
     clock: &C,
     opts: &HydrateOptions<'_>,
 ) -> Result<SyncReport, SyncError> {
+    run_hydrate_for_handle(http, clock, opts, "poteto")
+}
+
+pub fn run_hydrate_for_handle<H: HttpClient, C: Clock>(
+    http: &H,
+    clock: &C,
+    opts: &HydrateOptions<'_>,
+    raw_handle: &str,
+) -> Result<SyncReport, SyncError> {
+    let handle = normalize_handle(raw_handle)?;
     if let Some(latest_md) = opts.latest_md {
         validate_external_output_path(opts.corpus_dir, latest_md)?;
     }
@@ -574,7 +630,7 @@ pub fn run_hydrate<H: HttpClient, C: Clock>(
         }
     }
     if opts.chase_self_links {
-        for id in collect_missing_self_links(&records, &known) {
+        for id in collect_missing_self_links(&records, &known, &handle) {
             if queued.insert(id.clone()) {
                 queue.push_back(id);
             }
@@ -602,11 +658,11 @@ pub fn run_hydrate<H: HttpClient, C: Clock>(
             clock.sleep_ms(opts.delay_ms);
         }
         attempted += 1;
-        match fetch_poteto_tweet(http, clock, &id) {
+        match fetch_handle_tweet(http, clock, &handle, &id) {
             Ok(Some(rec)) => {
                 if opts.chase_self_links {
                     if let Some(q) = &rec.quote {
-                        if q.author.eq_ignore_ascii_case("poteto")
+                        if q.author.eq_ignore_ascii_case(&handle)
                             && is_strict_status_id(&q.id)
                             && !known.contains(&q.id)
                             && queued.insert(q.id.clone())
@@ -617,7 +673,7 @@ pub fn run_hydrate<H: HttpClient, C: Clock>(
                     if rec
                         .replying_to
                         .as_deref()
-                        .map(|u| u.eq_ignore_ascii_case("poteto"))
+                        .map(|u| u.eq_ignore_ascii_case(&handle))
                         .unwrap_or(false)
                     {
                         if let Some(parent) = &rec.replying_to_status {
@@ -660,12 +716,12 @@ pub fn run_hydrate<H: HttpClient, C: Clock>(
 
     let total_articles = save_articles(opts.corpus_dir, &records)?;
     if let Some(latest_md) = opts.latest_md {
-        write_latest_tips_md(latest_md, &records, now, 35)?;
+        write_latest_tips_md_for_handle(latest_md, &records, now, 35, &handle)?;
     }
     let profile_count = if hit_rate_limit {
         None
     } else {
-        fetch_profile_tweet_count(http, clock)
+        fetch_profile_tweet_count(http, clock, &handle)
     };
     let status = if hit_rate_limit {
         SyncStatus::RateLimited

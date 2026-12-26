@@ -1,8 +1,8 @@
-name: Sync @poteto Corpus
+name: Sync @poteto & @bcherny Corpus (Weekly)
 
 on:
   schedule:
-    - cron: "0 3 * * *"
+    - cron: "0 3 * * 0"
   workflow_dispatch:
 
 permissions:
@@ -23,9 +23,22 @@ jobs:
       - name: Sync latest public @poteto posts and articles
         run: |
           ./tools/poteto-sync/target/release/poteto-sync sync \
+            --handle poteto \
             --corpus ./corpus \
             --latest-md ./skills/poteto-playbook/references/05-latest-tips.md \
             --ttl-hours 0 \
+            --stale-hours 168 \
+            --force \
+            --json
+
+      - name: Sync latest public @bcherny posts and articles
+        run: |
+          ./tools/poteto-sync/target/release/poteto-sync sync \
+            --handle bcherny \
+            --corpus ./corpus/bcherny \
+            --latest-md ./skills/poteto-playbook/references/07-bcherny-latest-tips.md \
+            --ttl-hours 0 \
+            --stale-hours 168 \
             --force \
             --json
 
@@ -33,10 +46,10 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet -- corpus/ skills/poteto-playbook/references/05-latest-tips.md; then
-            git add corpus/ skills/poteto-playbook/references/05-latest-tips.md
-            git commit -m "chore(corpus): sync latest @poteto posts and tips"
+          if ! git diff --quiet -- corpus/ skills/poteto-playbook/references/05-latest-tips.md skills/poteto-playbook/references/07-bcherny-latest-tips.md; then
+            git add corpus/ skills/poteto-playbook/references/05-latest-tips.md skills/poteto-playbook/references/07-bcherny-latest-tips.md
+            git commit -m "chore(corpus): weekly sync @poteto and @bcherny posts and tips"
             git push
           else
-            echo "No new @poteto items to commit."
+            echo "No new @poteto or @bcherny items to commit."
           fi

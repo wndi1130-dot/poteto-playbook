@@ -1,0 +1,11 @@
+{
+  "status": "synced",
+  "last_attempt_epoch": 1798245868,
+  "last_success_epoch": 1798245868,
+  "newest_id": "2136595227846815960",
+  "total_records": 204,
+  "total_articles": 0,
+  "profile_tweet_count": 2714,
+  "last_new_count": 30,
+  "last_error": "Truncated by max_new=30: 9 queued item(s) deferred to next sync"
+}

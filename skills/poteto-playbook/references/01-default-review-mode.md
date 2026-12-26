@@ -15,6 +15,7 @@ Use [source notes](04-supersession-and-sources.md) for dates and [workflows](03-
 ## 2. Inverted Pyramid Placement Check
 
 For each failure class, descend until a layer can prevent it. Record why each higher layer cannot.
+Whenever a correction happens ("shift left"), push the class as far up this table as possible so the repository blocks the next occurrence mechanically.
 Use tests to prove a structural fix even when the fix belongs above tests.
 
 | Priority | Question | Concrete placement |
@@ -65,9 +66,11 @@ Record bytes by file and total before and after a multi-file audit. Classify eac
 Keep mandatory policy, runtime and safety constraints in force across all arms. A proposed check cannot replace them.
 Stop if no discretionary text survives. For an audit without edit or evaluation authority, list candidate changes and mark unrun steps.
 
-**Blinded ablation**
+**Fast isolation before full ablation.** When an agent gets sidetracked or degrades after a model upgrade, inventory mandatory contracts first, then isolate optional customizations (`--safe-mode` or disabling optional instructions/plugins/graph MCPs on a clean copy) and replay the failing task. A clean reset identifies a suspect configuration set—it does not prove every disabled instruction was harmful. Reintroduce components one by one for demonstrated recurring failures, and keep configuration, permission and version changes separate from prose-only comparisons.
 
-1. Pick 1 or 2 real tasks. Freeze the code, model, tools, budget, scoring rubric, stress probes and pruning rule before seeing outputs. Example on a 10-point scale: keep the larger set only for a median gain of at least 2 points with no probe regression.
+**Blinded ablation (screening design)**
+
+1. Pick 1 or 2 real tasks. Freeze the code, model, tools, budget, scoring rubric, stress probes and pruning rule before seeing outputs. Example on a 10-point scale: keep the larger set only for a median gain of at least 2 points with no probe regression. Treat three replicates per arm as a screening design for local pruning, not proof of universal superiority across repositories or models.
 2. Run three fresh isolated replicates per task per arm. Change only text. A gets full instructions and skills, B domain guidance only, C minimal root instructions with no optional skills or extra docs.
 3. Audit transcripts for files opened versus text injected. Flag reads of history, sibling branches, other runs or grader material. Exclude contaminated runs and replace them before comparing.
 4. Strip branch names, hashes, notes and arm identifiers. Grade only diffs and built artifacts with automated probes and a separate cross-vendor judge. Reverse presentation order across pairs. Without independent grading, mark the comparison incomplete.
@@ -92,13 +95,20 @@ Keep the raw runs and answer each question with an observation.
 Withhold a winner for unknown limits, untuned sides, unchecked errors or unconfirmed work.
 For an explicitly requested rough estimate, one labeled run with error and work checks suffices. Never use it to select a winner.
 
-## 6. Independent second opinion
+## 6. Independent second opinion and approval-automation gate
 
 For a consequential unresolved claim, use the [host mapping](../SKILL.md#host-mapping).
 Give an authorized reviewer from another vendor the contract, scoped artifact and a falsifiable question.
 Withhold the first verdict. Request one disconfirming input and a replay command.
 Replay it locally and settle disagreements on the observed outcome. Skip speculative review rounds.
-If unavailable, record the missing independent check and run the strongest local probe.
+If unavailable, record the missing independent check and run the strongest local probe; a local fallback cannot satisfy a mandatory independent approval requirement.
+
+**Separate five decisions:** reading code, understanding behavior, reviewing changes, approving merges and deploying. Automating one grants no authority over the others. Do not automate approval or skip routine human review for a change class until all five conditions hold:
+1. **Held-out evaluation** on unseen incidents, seeded faults and clean changes (replaying only known past incidents risks test-set contamination).
+2. **Comparable human baseline** measuring severity-weighted misses and false rejections under realistic conditions.
+3. **Shadow operation** alongside human review before promotion.
+4. **Explicit authorization** for that change class with mandatory review boundaries preserved.
+5. **Continuous monitoring** with sampled human audits and automatic fallback on regressions, model changes or lost coverage.
 
 ## Output format
 

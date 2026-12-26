@@ -1,12 +1,15 @@
 #![forbid(unsafe_code)]
 
 use clap::{Parser, Subcommand};
-use poteto_sync::import::run_import;
+use poteto_sync::import::run_import_for_handle;
+use poteto_sync::model::normalize_handle;
 use poteto_sync::storage::{
-    load_state, load_tweets, validate_external_output_path, write_full_digest, write_latest_tips_md,
+    load_state, load_tweets, validate_external_output_path, write_full_digest,
+    write_latest_tips_md_for_handle,
 };
 use poteto_sync::sync::{
-    run_hydrate, run_sync, Clock, HydrateOptions, ReqwestHttpClient, SyncOptions, SystemClock,
+    run_hydrate_for_handle, run_sync_for_handle, Clock, HydrateOptions, ReqwestHttpClient,
+    SyncOptions, SystemClock,
 };
 use std::fs;
 use std::path::PathBuf;
@@ -25,8 +28,10 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Check public @poteto feed (respecting TTL cache) and hydrate any newly published posts/articles.
+    /// Check public feed (respecting TTL cache) and hydrate any newly published posts/articles.
     Sync {
+        #[arg(long, default_value = "poteto")]
+        handle: String,
         #[arg(long)]
         corpus: PathBuf,
         #[arg(long)]
@@ -47,6 +52,8 @@ enum Commands {
     },
     /// Hydrate full untruncated posts, replies, threads, and X Articles from an ID/URL list file.
     Hydrate {
+        #[arg(long, default_value = "poteto")]
+        handle: String,
         #[arg(long)]
         ids_file: PathBuf,
         #[arg(long)]
@@ -64,6 +71,8 @@ enum Commands {
     },
     /// Merge an external X search export offline, reporting rejected lines and duplicates.
     Import {
+        #[arg(long, default_value = "poteto")]
+        handle: String,
         #[arg(long)]
         jsonl: PathBuf,
         #[arg(long)]
@@ -75,6 +84,8 @@ enum Commands {
     },
     /// Generate Markdown digest and latest-tips summary from the local corpus.
     Digest {
+        #[arg(long, default_value = "poteto")]
+        handle: String,
         #[arg(long)]
         corpus: PathBuf,
         #[arg(long)]
@@ -99,6 +110,7 @@ fn main() -> ExitCode {
 
     let result = match cli.command {
         Commands::Sync {
+            handle,
             corpus,
             latest_md,
             ttl_hours,
@@ -108,7 +120,7 @@ fn main() -> ExitCode {
             delay_ms,
             json,
         } => match ReqwestHttpClient::new() {
-            Ok(http) => run_sync(
+            Ok(http) => run_sync_for_handle(
                 &http,
                 &clock,
                 &SyncOptions {
@@ -120,6 +132,7 @@ fn main() -> ExitCode {
                     max_new,
                     delay_ms,
                 },
+                &handle,
             )
             .map(|report| {
                 if json {
@@ -133,6 +146,7 @@ fn main() -> ExitCode {
             Err(e) => Err(e),
         },
         Commands::Hydrate {
+            handle,
             ids_file,
             corpus,
             latest_md,
@@ -144,7 +158,7 @@ fn main() -> ExitCode {
             Ok(raw) => {
                 let lines: Vec<String> = raw.lines().map(ToString::to_string).collect();
                 match ReqwestHttpClient::new() {
-                    Ok(http) => run_hydrate(
+                    Ok(http) => run_hydrate_for_handle(
                         &http,
                         &clock,
                         &HydrateOptions {
@@ -155,6 +169,7 @@ fn main() -> ExitCode {
                             limit,
                             chase_self_links,
                         },
+                        &handle,
                     )
                     .map(|report| {
                         if json {
@@ -171,53 +186,68 @@ fn main() -> ExitCode {
             Err(e) => Err(e.into()),
         },
         Commands::Import {
+            handle,
             jsonl,
             corpus,
             latest_md,
             json,
-        } => run_import(&jsonl, &corpus, latest_md.as_deref(), clock.now_epoch()).and_then(
-            |report| {
-                if json {
-                    println!("{}", serde_json::to_string_pretty(&report)?);
-                } else {
-                    for rejection in &report.rejected {
-                        eprintln!("Line {} rejected: {}", rejection.line, rejection.reason);
-                    }
-                    println!(
-                        "Imported={} duplicates={} rejected={} total={}",
-                        report.imported,
-                        report.duplicates,
-                        report.rejected.len(),
-                        report.total_records
-                    );
+        } => run_import_for_handle(
+            &jsonl,
+            &corpus,
+            latest_md.as_deref(),
+            clock.now_epoch(),
+            &handle,
+        )
+        .and_then(|report| {
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                for rejection in &report.rejected {
+                    eprintln!("Line {} rejected: {}", rejection.line, rejection.reason);
                 }
-                Ok(())
-            },
-        ),
+                println!(
+                    "Imported={} duplicates={} rejected={} total={}",
+                    report.imported,
+                    report.duplicates,
+                    report.rejected.len(),
+                    report.total_records
+                );
+            }
+            Ok(())
+        }),
         Commands::Digest {
+            handle,
             corpus,
             out,
             latest_md,
             min_score,
-        } => validate_external_output_path(&corpus, &out)
-            .and_then(|()| {
-                if let Some(lm) = &latest_md {
-                    validate_external_output_path(&corpus, lm)?;
-                }
-                load_tweets(&corpus)
-            })
-            .and_then(|records| {
-                let written = write_full_digest(&out, &records, min_score)?;
-                if let Some(lm) = latest_md {
-                    write_latest_tips_md(&lm, &records, clock.now_epoch(), 35)?;
-                }
-                println!(
-                    "Digest written: {} ({written} entries from {} total records)",
-                    out.display(),
-                    records.len()
-                );
-                Ok(())
-            }),
+        } => normalize_handle(&handle).and_then(|norm_handle| {
+            validate_external_output_path(&corpus, &out)
+                .and_then(|()| {
+                    if let Some(lm) = &latest_md {
+                        validate_external_output_path(&corpus, lm)?;
+                    }
+                    load_tweets(&corpus)
+                })
+                .and_then(|records| {
+                    let written = write_full_digest(&out, &records, min_score)?;
+                    if let Some(lm) = latest_md {
+                        write_latest_tips_md_for_handle(
+                            &lm,
+                            &records,
+                            clock.now_epoch(),
+                            35,
+                            &norm_handle,
+                        )?;
+                    }
+                    println!(
+                        "Digest written: {} ({written} entries from {} total records)",
+                        out.display(),
+                        records.len()
+                    );
+                    Ok(())
+                })
+        }),
         Commands::Status { corpus, json } => load_state(&corpus).and_then(|state| {
             let count = load_tweets(&corpus)?.len();
             if json {

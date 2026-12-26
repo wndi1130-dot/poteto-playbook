@@ -120,6 +120,85 @@ fn feed_distinguishes_reposts_and_skips_popular_promotions() {
 }
 
 #[test]
+fn feed_keeps_shift_left_bug_duty_and_external_quotes_but_skips_timeline_chatter() {
+    use poteto_sync::model::{classify_record, QuotedTweet, TweetRecord};
+    use poteto_sync::storage::write_latest_tips_md;
+
+    let tmp = TempDir::new().unwrap();
+    let latest = tmp.path().join("latest.md");
+
+    let make = |id: &str, ts: i64, text: &str, quote: Option<QuotedTweet>| {
+        let mut rec = TweetRecord {
+            id: id.into(),
+            url: format!("https://x.com/poteto/status/{id}"),
+            author: "poteto".into(),
+            created_at: "2026-12-24T00:00:00Z".into(),
+            created_timestamp: ts,
+            text: text.into(),
+            is_note_tweet: false,
+            lang: Some("en".into()),
+            likes: 12000,
+            retweets: 100,
+            replies: 50,
+            bookmarks: 1000,
+            quotes: 10,
+            views: None,
+            replying_to: None,
+            replying_to_status: None,
+            quote,
+            article: None,
+            category: poteto_sync::model::TipCategory::General,
+            signal_score: 0,
+            fetched_at_epoch: NOW,
+            captured_via: None,
+        };
+        (rec.category, rec.signal_score) = classify_record(&rec);
+        rec
+    };
+
+    let shift_left = make(
+        "2134680206749352047",
+        NOW + 10,
+        "whenever you find yourself correcting your agent, tell it to \"shift left\"",
+        None,
+    );
+    let bug_duty = make(
+        "2136220174927995138",
+        NOW + 20,
+        "RT @AIE: Put agents on bug duty after every release.",
+        None,
+    );
+    let external_quote = make(
+        "2135926240011817284",
+        NOW + 30,
+        "this will require new languages, much more focus on software testing and verification, and lots of agents",
+        Some(QuotedTweet {
+            id: "2135641799796384028".into(),
+            author: "valyala".into(),
+            url: "https://x.com/valyala/status/2135641799796384028".into(),
+            text: "AI is bad as a replacement for your own brain".into(),
+            created_at: None,
+            likes: 1000,
+        }),
+    );
+    let timeline_joke = make(
+        "2134710370057244864",
+        NOW + 40,
+        "Hope you don't mind, but I took a peek at your profile. You should be able to keep reading on the For You tab. For my Following tab, the new unfollow is only for research on timeline slop with my Following tab and you can keep reading.",
+        None,
+    );
+
+    let recs = vec![timeline_joke, external_quote, bug_duty, shift_left];
+    write_latest_tips_md(&latest, &recs, NOW + 50, 35).unwrap();
+    let md = fs::read_to_string(&latest).unwrap();
+    assert!(md.contains("shift left"));
+    assert!(md.contains("bug duty"));
+    assert!(md.contains("software testing and verification"));
+    assert!(md.contains("Quoting `@valyala`"));
+    assert!(!md.contains("timeline slop"));
+}
+
+#[test]
 fn import_obeys_the_corpus_lock_and_protects_inputs() {
     let tmp = TempDir::new().unwrap();
     let corpus = tmp.path();
