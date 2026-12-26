@@ -1,10 +1,10 @@
 use crate::model::{
-    classify_record, extract_status_id, merge_records, SyncError, SyncStatus, TipCategory,
-    TweetRecord,
+    classify_record, extract_status_id, merge_records, normalize_handle, SyncError, SyncStatus,
+    TipCategory, TweetRecord,
 };
 use crate::storage::{
     load_state, load_tweets, save_state, save_tweets, validate_external_output_path,
-    write_latest_tips_md, CorpusLock,
+    write_latest_tips_md_for_handle, CorpusLock,
 };
 use chrono::DateTime;
 use serde::{Deserialize, Serialize};
@@ -49,7 +49,7 @@ pub struct ImportReport {
     pub total_records: usize,
 }
 
-fn parse_capture(line: &[u8], now: i64) -> Result<TweetRecord, String> {
+fn parse_capture(line: &[u8], now: i64, handle: &str) -> Result<TweetRecord, String> {
     let row: Capture = serde_json::from_slice(line).map_err(|e| e.to_string())?;
     let id = extract_status_id(&row.url).ok_or("invalid status URL or ID")?;
     let path = row.url.trim().split(['?', '#']).next().unwrap_or_default();
@@ -57,12 +57,12 @@ fn parse_capture(line: &[u8], now: i64) -> Result<TweetRecord, String> {
     let [_, "", _, author, "status", url_id] = parts.as_slice() else {
         return Err("expected a profile status URL".into());
     };
-    if !author.eq_ignore_ascii_case("poteto")
-        || row
-            .author
-            .is_some_and(|a| !a.eq_ignore_ascii_case("poteto"))
+    if !author.eq_ignore_ascii_case(handle)
+        || row.author.is_some_and(|a| !a.eq_ignore_ascii_case(handle))
     {
-        return Err("expected author poteto in URL and any author field".into());
+        return Err(format!(
+            "expected author {handle} in URL and any author field"
+        ));
     }
     if *url_id != id || id.parse::<u64>().is_err() || row.id.is_some_and(|s| s != id) {
         return Err("invalid or conflicting status ID".into());
@@ -77,9 +77,9 @@ fn parse_capture(line: &[u8], now: i64) -> Result<TweetRecord, String> {
         return Err("empty text".into());
     }
     let mut record = TweetRecord {
-        url: format!("https://x.com/poteto/status/{id}"),
+        url: format!("https://x.com/{handle}/status/{id}"),
         id,
-        author: "poteto".into(),
+        author: handle.into(),
         created_at: row.timestamp,
         created_timestamp: timestamp,
         text: row.text,
@@ -110,6 +110,17 @@ pub fn run_import(
     latest_md: Option<&Path>,
     now: i64,
 ) -> Result<ImportReport, SyncError> {
+    run_import_for_handle(jsonl, corpus, latest_md, now, "poteto")
+}
+
+pub fn run_import_for_handle(
+    jsonl: &Path,
+    corpus: &Path,
+    latest_md: Option<&Path>,
+    now: i64,
+    raw_handle: &str,
+) -> Result<ImportReport, SyncError> {
+    let handle = normalize_handle(raw_handle)?;
     let input = BufReader::new(File::open(jsonl)?);
     if let Some(path) = latest_md {
         validate_external_output_path(corpus, path)?;
@@ -130,7 +141,7 @@ pub fn run_import(
         if line.iter().all(u8::is_ascii_whitespace) {
             continue;
         }
-        match parse_capture(&line, now) {
+        match parse_capture(&line, now, &handle) {
             Ok(record) if seen.insert(record.id.clone()) => incoming.push(record),
             Ok(_) => report.duplicates += 1,
             Err(reason) => report.rejected.push(Rejection {
@@ -168,7 +179,7 @@ pub fn run_import(
         save_state(corpus, &state)?;
     }
     if let Some(path) = latest_md {
-        write_latest_tips_md(path, &records, now, 35)?;
+        write_latest_tips_md_for_handle(path, &records, now, 35, &handle)?;
     }
     Ok(report)
 }

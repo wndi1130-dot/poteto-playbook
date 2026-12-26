@@ -1,8 +1,21 @@
 # Supersession and sources | 출처와 변경 근거
 
-The dated sources are Lauren Tan's posts unless explicitly marked as reposts.
-This independent suite adapts her engineering methods for three hosts. Examples, Korean cues, host mappings and report fields are editorial adaptations.
-The [Recency-Wins Rule](../SKILL.md#recency-wins-rule) governs future updates.
+This independent suite integrates engineering methods from **Lauren Tan (`@poteto`)** and **Boris Cherny (`@bcherny`)** for three hosts (Claude Code, Codex, Antigravity). Examples, Korean cues, host mappings and report fields are editorial adaptations.
+[Scoped precedence](../SKILL.md#scoped-precedence--충돌-해소-순서) governs all future conflicts: host authorization and target-environment evidence override any post, and recency applies within the same author under equivalent conditions rather than across different authors.
+
+## Sync and recovery
+
+Run the zero-auth Rust updater (`poteto-sync`) from `$POTETO_PLAYBOOK_DIR` (or the suite root two levels above `skills/poteto-playbook/`):
+
+```text
+poteto-sync sync --handle poteto --corpus <suite>/corpus --latest-md <skill-dir>/references/05-latest-tips.md --ttl-hours 6 --json
+poteto-sync sync --handle bcherny --corpus <suite>/corpus/bcherny --latest-md <skill-dir>/references/07-bcherny-latest-tips.md --ttl-hours 6 --json
+```
+
+- Check JSON even on exit 0. Append `--force` to bypass the six-hour cache.
+- On `stale_suspected` (0 additions and newest post older than `--stale-hours 48` by default, or `168` for weekly jobs), use authorized X search for the missing window. When full text and quotes are reachable, run `poteto-sync hydrate --handle <poteto|bcherny> --ids-file <ids-file> --corpus <corpus-dir> --latest-md <feed-md> --json` first; otherwise (or for skipped reposts) save UTF-8 JSONL (`url`, RFC 3339 `timestamp`, `text`, optional `metrics`) and run `poteto-sync import --handle <poteto|bcherny> --jsonl <file> --corpus <corpus-dir> --latest-md <feed-md> --json`. Inspect `rejected`.
+- Weekly local sync + 3-host propagation: `scripts/sync-weekly.ps1` and `scripts/install-weekly-sync-task.ps1`. Weekly GitHub Actions refresh: `.github/workflows/sync-poteto.yml`.
+- If unavailable, offline, blocked or read-only, report `sync: skipped/offline`, state the latest local post date in UTC and continue locally. Do not rewrite generated feeds or installed skills to apply a one-run override.
 
 ## Chronological evolution
 
@@ -35,17 +48,30 @@ Use the UTC date when comparing it with the feed.
 
 | Decision | Canonical home | Other entry points |
 | --- | --- | --- |
-| Refresh and newer evidence | [Playbook](../SKILL.md) and generated [05](05-latest-tips.md) | Both skills include the invocation hook. One shared feed holds updates. |
-| One change, placement, counterexamples, comments, ablation, benchmark, second opinion | [01 Review](01-default-review-mode.md) | History reports refer to the same checks. |
-| Prompt wording, precision terms, arena and writing | [02 Prompts](02-prompts-and-lexicon.md) | Workflow steps link to the comparison procedure. |
-| Loop design, formal methods, `architect` and `correct` | [03 Workflows](03-workflows-and-verification.md) | Either skill can request a design or verification path. |
+| Triggers, three invariants, scoped precedence, host mapping | [Playbook](../SKILL.md) | `lauren-review` shares the same precedence and feeds. |
+| One change, placement, counterexamples, comments, fast isolation + blinded ablation, benchmark, approval-automation gate | [01 Review](01-default-review-mode.md) | History reports and Boris workflow refer here. |
+| Prompt wording, `/reframe`, `/sharpen`, arena, `unslop`, 24 steering principles | [02 Prompts](02-prompts-and-lexicon.md) | Workflow steps link here without duplicating text. |
+| Loop promotion, verification/formal upkeep, `architect`, `correct`, `/reflect`, `/swarm`, `/show-me-your-work` | [03 Workflows](03-workflows-and-verification.md) | Shared across Lauren and Boris practices. |
+| Boris Cherny 2025–2026 evolution, retired early tips, model-upgrade harness ablation, venue selection, Routines, `/simplify`/`/batch`/`/checkup`, operational offload | [06 Boris Cherny](06-boris-cherny-workflow.md) | Links to `01`–`03` for shared checks. |
+| Sync recovery, cross-author provenance and conflict ledger | [04 Sources](04-supersession-and-sources.md) | Generated feeds: [05 `@poteto`](05-latest-tips.md) and [07 `@bcherny`](07-bcherny-latest-tips.md). |
 | Historical evidence, incident counts and bad-revision replay | [lauren-review](../../lauren-review/SKILL.md) | Its [template](../../lauren-review/references/report-template.md) stores results. |
 | Permissions, credentials, installation and repository policy | Current host and project controls | No post, example or skill grants additional authority. |
 
 ## Primary source index
 
-The December 20 snapshot contains 385 hydrated records (including eight articles) and 61 X search captures. Search text may be incomplete.
+The December 26, 2026 snapshot contains **471 `@poteto` records** (407 hydrated including eight X Articles, plus 64 external search captures) and **204 `@bcherny` records** (86 hydrated plus 118 external search captures) alongside primary 2026 podcast transcripts (Lex Fridman #507, YC Lightcone, Sequoia AI Ascent, Bloomberg Odd Lots) and labeled secondary summaries — see [06 Boris Cherny](06-boris-cherny-workflow.md#6-provenance--confidence-ledger--출처-및-신뢰도-구분) for the Boris ledger.
 Dates are UTC. For a repost the link and date identify the captured repost. The original publication time and any linked talk or guide were not independently checked.
+
+### December 20–25, 2026 | Compatible refinements
+
+These posts extend earlier guidance without contradicting the nine resolved conflicts above.
+
+| UTC and source | Decision in this suite |
+| --- | --- |
+| Dec 20 [15:59](https://x.com/poteto/status/2134680206749352047) | Turn every agent correction into a **shift-left** trigger in [01](01-default-review-mode.md) and [03](03-workflows-and-verification.md): move the failure class earlier into code structure, types, lints or tests before adding prose. |
+| Dec 24 [02:31](https://x.com/poteto/status/2135926240011817284) | In [03](03-workflows-and-verification.md), treat agent scale plus stronger languages, testing and verification as leverage to raise software quality and fix vulnerabilities inherited from hand-written code. |
+| Dec 24 [repost of @AIE](https://x.com/poteto/status/2136220174927995138) | Add post-release **bug duty** to [03](03-workflows-and-verification.md): boot the app with an agent after every release to find bugs and open fixes. |
+| Dec 25 [00:15](https://x.com/poteto/status/2136254383751098786) | Reinforce disposable iterative prototyping in [02](02-prompts-and-lexicon.md): building the same thing repeatedly is often required to discover its real core. |
 
 ### December 14–19, 2026 | Compatible refinements
 
@@ -119,5 +145,5 @@ The guide and skills are undated snapshots here. Use the dated posts above to re
 The MIT attribution covers pstack. X articles and posts are linked as sources for this synthesis.
 
 - [Guide](https://github.com/cursor/plugins/tree/main/pstack/docs/guide), chapters 01 through 10, and the Claude Code mapping inform the routing and 24 steering names.
-- [Skill sources](https://github.com/cursor/plugins/tree/main/pstack/skills) supply the review checklists, ablation design, verification recipes, arena and writing procedures.
+- [Skill sources](https://github.com/cursor/plugins/tree/main/pstack/skills) supply the review checklists, ablation design, verification recipes, `reframe`, `sharpen`, `reflect`, `show-me-your-work`, `swarm`, `maintain-verification-skill`, `maintain-formal-verification-skill`, arena and writing procedures.
 - The previous `lauren-review` and its `mine.py` interface supply the history audit. The portable fallback is specific to this suite.

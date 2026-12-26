@@ -11,6 +11,33 @@ pub const FXTWITTER_PROFILE_URL: &str = "https://api.fxtwitter.com/poteto";
 pub const FXTWITTER_STATUS_BASE: &str = "https://api.fxtwitter.com/poteto/status";
 pub const MAX_HTTP_RESPONSE_BYTES: u64 = 10 * 1024 * 1024; // 10 MiB hard cap
 
+pub fn normalize_handle(handle: &str) -> Result<String, SyncError> {
+    let clean = handle.trim().trim_start_matches('@').to_ascii_lowercase();
+    if clean.is_empty()
+        || clean.len() > 30
+        || !clean
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    {
+        return Err(SyncError::InvalidArgument(format!(
+            "Invalid X handle: '{handle}'"
+        )));
+    }
+    Ok(clean)
+}
+
+pub fn syndication_url(handle: &str) -> String {
+    format!("https://syndication.twitter.com/srv/timeline-profile/screen-name/{handle}")
+}
+
+pub fn fxtwitter_profile_url(handle: &str) -> String {
+    format!("https://api.fxtwitter.com/{handle}")
+}
+
+pub fn fxtwitter_status_base(handle: &str) -> String {
+    format!("https://api.fxtwitter.com/{handle}/status")
+}
+
 #[derive(Debug)]
 pub enum SyncError {
     Io(std::io::Error),
@@ -462,6 +489,11 @@ pub fn render_article_blocks(blocks: &[FxArticleBlock]) -> String {
 /// Pure function: parse `@poteto` tweet IDs from X syndication HTML (`__NEXT_DATA__`),
 /// independent of `<script>` attribute order.
 pub fn parse_syndication_poteto_ids(html: &str) -> Result<Vec<String>, SyncError> {
+    parse_syndication_ids(html, "poteto")
+}
+
+/// Pure function: parse `<handle>` tweet IDs from X syndication HTML (`__NEXT_DATA__`).
+pub fn parse_syndication_ids(html: &str, handle: &str) -> Result<Vec<String>, SyncError> {
     let mut search_from = 0usize;
     let json_slice = loop {
         let rel = html[search_from..]
@@ -499,7 +531,7 @@ pub fn parse_syndication_poteto_ids(html: &str) -> Result<Vec<String>, SyncError
             .pointer("/user/screen_name")
             .and_then(|v| v.as_str())
             .unwrap_or("");
-        if !screen.eq_ignore_ascii_case("poteto") {
+        if !screen.eq_ignore_ascii_case(handle) {
             continue;
         }
         if let Some(id_str) = tweet.get("id_str").and_then(|v| v.as_str()) {
@@ -656,10 +688,10 @@ pub fn classify_record(rec: &TweetRecord) -> (TipCategory, u32) {
         return (TipCategory::Article, 100);
     }
 
-    let mut hay = rec.text.to_ascii_lowercase();
+    let mut hay = rec.text.to_ascii_lowercase().replace("timeline slop", " ");
     if let Some(q) = &rec.quote {
         hay.push(' ');
-        hay.push_str(&q.text.to_ascii_lowercase());
+        hay.push_str(&q.text.to_ascii_lowercase().replace("timeline slop", " "));
     }
 
     let review_terms = [
@@ -685,6 +717,9 @@ pub fn classify_record(rec: &TweetRecord) -> (TipCategory, u32) {
         "counting prs",
         "mechanical checks",
         "delete half",
+        "shift left",
+        "bug duty",
+        "software testing and verification",
     ];
     let prompt_terms = [
         "prompt",
@@ -724,6 +759,15 @@ pub fn classify_record(rec: &TweetRecord) -> (TipCategory, u32) {
         "supervis",
         "understand it deeply",
         "high output management",
+        "worktree",
+        "plan mode",
+        "auto mode",
+        "subagent",
+        "/simplify",
+        "/checkup",
+        "/batch",
+        "routines",
+        "code-simplifier",
     ];
     let lexicon_terms = [
         "learn new words",
