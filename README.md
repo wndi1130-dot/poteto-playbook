@@ -1,66 +1,87 @@
-# poteto-playbook (Lauren Tan × Boris Cherny)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/brand/hero-dark.svg">
+  <img src=".github/brand/hero-light.svg" alt="poteto-playbook. Turn repeated mistakes into checks that hold. Four stacked layers labeled prose, tests, types and structure grow from sparse dots into a solid bar, and an amber dot that slips through the gaps above comes to rest on the solid structure bar." width="100%">
+</picture>
 
-**poteto-playbook** is a three-host agent engineering skill suite (**Claude Code**, **Codex**, and **Antigravity**) and zero-unsafe Rust multi-handle auto-sync CLI (`poteto-sync`) combining:
+# poteto-playbook
 
-- **Lauren Tan (`@poteto`)** — verification-first review, inverted-pyramid prevention, `no-prose` blinded ablation, formal verification upkeep, and MIT-licensed [`pstack`](https://github.com/cursor/plugins/tree/main/pstack) principles.
-- **Boris Cherny (`@bcherny`, creator of Claude Code)** — whole-job outcome delegation, model-upgrade harness/prompt ablation, capability-calibrated execution venues (Projects/cloud vs isolated worktrees), scheduled upkeep Routines, operational tool offload, and explanatory artifacts, grounded in his 2025–2026 X corpus and primary podcast transcripts (Lex Fridman #507, YC Lightcone, Sequoia AI Ascent, Bloomberg Odd Lots).
+[![CI](https://github.com/wndi1130-dot/poteto-playbook/actions/workflows/ci.yml/badge.svg)](https://github.com/wndi1130-dot/poteto-playbook/actions/workflows/ci.yml)
 
-## Verified Corpus & Tooling Snapshot (2026-12-26)
+Coding agents keep making the same mistake, and adding one more line to a rules file doesn't reliably stop them. I built this skill suite for Claude Code, Codex and Antigravity to review a change the way Lauren Tan ([@poteto](https://x.com/poteto)) and Boris Cherny ([@bcherny](https://x.com/bcherny)) describe in their public posts and talks. You find the failure, then move the fix down into code structure, a type or a test so it can't come back. A small Rust CLI, `poteto-sync`, keeps the suite's copy of their public posts up to date.
 
-| Metric | Verified Value | Notes |
-| --- | ---: | --- |
-| `@poteto` records (`corpus/tweets.jsonl`) | `471` | 407 hydrated (incl. 8 full X Articles) + 64 search captures through Dec 25 UTC |
-| `@bcherny` records (`corpus/bcherny/tweets.jsonl`) | `204` | 86 hydrated + 118 search captures through Dec 25 UTC, covering all 4 landmark threads (50 numbered tips) |
-| Primary Boris Cherny podcast transcripts | `4` | Lex Fridman #507 (188 Boris turns), YC Lightcone, Sequoia AI Ascent, Bloomberg Odd Lots (+ 3 labeled secondary summaries) |
-| Chronological conflicts resolved | `17` | 9 Lauren Tan resolutions (`04`) + 8 retired/calibrated Boris Cherny habits (`06`) governed by scoped precedence |
-| Rust CLI (`poteto-sync`) | `14 / 14` tests | Multi-handle (`--handle poteto|bcherny`), offline tests, `rustfmt`, Clippy `-D warnings` |
+This is an independent project. It summarizes their public material in its own words with dated links. It is not affiliated with or endorsed by Lauren Tan or Boris Cherny.
 
-## What Is Included
+[What is included](docs/contents.md) · [Keeping feeds fresh](docs/sync.md) · [Sources and dates](skills/poteto-playbook/references/04-supersession-and-sources.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [한국어](README.ko.md)
 
-- **`skills/poteto-playbook/SKILL.md`** (~93 lines) — Lean unified entry point for both `@poteto` and `@bcherny`:
-  - **Step 0 Auto-Sync**: refreshes both `@poteto` (`05`) and `@bcherny` (`07`) feeds with 6h TTL and non-blocking offline degradation.
-  - **Three Non-Negotiable Invariants & Scoped Precedence**: authority independent of capability, falsifiable evidence for autonomy, durable contracts vs disposable scaffolding, and safe cross-author precedence.
-  - **`references/01-default-review-mode.md`**: Inverted Pyramid (`shift left`), implicit invariants, bug-to-property-test, `no-comments`, fast isolation + `no-prose` blinded ablation, 7-question benchmark checklist, cross-vendor second opinion, and 5-condition approval-automation gate.
-  - **`references/02-prompts-and-lexicon.md`**: `/reframe`, `/sharpen`, delusional prompts, `empirical(ly)`, disposable prototyping & arena, precision lexicon, `unslop`, and the 24 core steering principles.
-  - **`references/03-workflows-and-verification.md`**: Unified loop-promotion protocol, `verify-<app>` & post-release bug duty, verification & formal-verification upkeep, `architect`, `correct`, `/reflect`, `/swarm`, and `/show-me-your-work` decision trails.
-  - **`references/04-supersession-and-sources.md`**: Sync/recovery guide, deduplication matrix, and dated source ledger.
-  - **`references/05-latest-tips.md`** & **`references/07-bcherny-latest-tips.md`**: Auto-synced `@poteto` and `@bcherny` feeds.
-  - **`references/06-boris-cherny-workflow.md`**: Retired early-2026 habits vs current rules, model-upgrade harness ablation (3 separated experiments), execution venue selection, portable `/simplify`·`/batch`·`/checkup`·`verify.md` aliases, weekly upkeep portfolio, operational CLI/MCP offload, and provenance ledger.
-- **`skills/lauren-review/SKILL.md`** — Portable repository-history audit skill (`scripts/mine.py` + `git log` fallback) to mine recurring mistake classes and verify new checks against real historical bad commits.
-- **`tools/poteto-sync/`** — Zero-unsafe Rust CLI (`sync`, `hydrate`, `import`, `digest`, `status`) with `--handle <screen_name>`, atomic writes, ownership-token locking, strict author/ID validation, and external-quote preservation.
+## What you get
 
-## Quick Start
+| Part | What it is |
+| --- | --- |
+| `poteto-playbook` skill | Default review mode, inverted-pyramid placement check, prompts and lexicon, verification loops, Boris Cherny's current workflow |
+| `lauren-review` skill | Audits repository history for recurring mistake classes and tests new checks against real past bad commits |
+| `poteto-sync` CLI | Rust, `#![forbid(unsafe_code)]`, commands `sync`, `hydrate`, `import`, `digest`, `status` |
+| Corpus | 471 `@poteto` records and 204 `@bcherny` records, through Dec 25, 2026 UTC |
+| Tests | 14 Rust tests (10 sync, 4 import) passed in the Dec 26, 2026 CI run, with `rustfmt` and Clippy `-D warnings` |
 
-### 1. Build `poteto-sync`
+Record counts come from `corpus/sync_state.json` and `corpus/bcherny/sync_state.json`. The full snapshot table is in [docs/contents.md](docs/contents.md).
+
+## Getting started
+
+Building `poteto-sync` takes a stable Rust toolchain. The skills are plain Markdown, so they work without it.
+
 ```bash
-cd tools/poteto-sync
+git clone https://github.com/wndi1130-dot/poteto-playbook.git
+cd poteto-playbook/tools/poteto-sync
 cargo test
 cargo build --release
 ```
-Put `poteto-sync` on your `PATH`. For detached skills, set `POTETO_PLAYBOOK_DIR` to the suite root.
 
-### 2. Run a Sync or Weekly Refresh
+Copy `skills/poteto-playbook` and `skills/lauren-review` into your host's skill folder:
+
+- Claude Code: `~/.claude/skills/`
+- Codex: `~/.codex/skills/`
+- Antigravity: `~/.gemini/config/skills/`
+
+Put `poteto-sync` on your `PATH`. If the skills live outside this checkout, set `POTETO_PLAYBOOK_DIR` to the suite root. Then ask your agent to review a change with `poteto-playbook`, or to run `lauren-review` when it keeps repeating the same mistake.
+
+From the repository root, check the local corpus without touching the network:
+
 ```bash
-poteto-sync sync --handle poteto --corpus ./corpus \
-  --latest-md ./skills/poteto-playbook/references/05-latest-tips.md --ttl-hours 6 --json
-poteto-sync sync --handle bcherny --corpus ./corpus/bcherny \
-  --latest-md ./skills/poteto-playbook/references/07-bcherny-latest-tips.md --ttl-hours 6 --json
+poteto-sync status --corpus ./corpus
 ```
 
-On Windows, run or schedule the unified weekly refresh (syncs both `@poteto` and `@bcherny` and propagates both feeds to installed Claude Code, Codex, and Antigravity skill folders):
-```powershell
-./scripts/sync-weekly.ps1
-./scripts/install-weekly-sync-task.ps1
+Syncing both feeds, the Windows weekly task and the GitHub Actions schedule are covered in [docs/sync.md](docs/sync.md).
+
+## How a review places a fix
+
+```mermaid
+flowchart TD
+  F[Failure found in review] --> S{Can code structure remove the wrong path?}
+  S -- no --> T{Can a type, invariant or lint reject it?}
+  T -- no --> B{Can a behavior test catch it?}
+  B -- no --> P[Smallest scoped prose rule]
+  P --> H[Human review for the remaining tradeoff]
 ```
-GitHub Actions (`.github/workflows/sync-poteto.yml`) also refreshes both `@poteto` and `@bcherny` weekly every Sunday at `03:00 UTC` (or on demand via `workflow_dispatch`).
 
-### 3. Install Skills into Claude Code, Codex, and Antigravity
-Copy `skills/poteto-playbook` and `skills/lauren-review` into:
-- **Claude Code**: `~/.claude/skills/`
-- **Codex**: `~/.codex/skills/`
-- **Antigravity**: `~/.gemini/config/skills/`
+The review walks down this ladder and writes down why each higher layer couldn't hold the fix. The full checklist is in [01-default-review-mode.md](skills/poteto-playbook/references/01-default-review-mode.md).
 
-## Attribution & License
+## Limits
 
-- Repository code and adapted skill suite: **MIT License** ([LICENSE](LICENSE)).
-- Upstream concepts adapted from Lauren Tan's MIT-licensed [`cursor/plugins/pstack`](https://github.com/cursor/plugins/tree/main/pstack), public `@poteto` posts/articles, and Boris Cherny's public `@bcherny` posts and podcast interviews — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [04-supersession-and-sources.md](skills/poteto-playbook/references/04-supersession-and-sources.md), and [06-boris-cherny-workflow.md](skills/poteto-playbook/references/06-boris-cherny-workflow.md).
+- The corpus covers public posts, articles and podcast transcripts only. It's a snapshot, so a newer post can change a rule. The source ledger records which earlier advice each later post replaced.
+- `poteto-sync` reads public, unauthenticated endpoints that rate-limit. The last recorded run for both handles ended `rate_limited` and kept the cached corpus.
+- The weekly scheduled task and the skill-folder propagation are Windows PowerShell scripts. On other systems, run the `sync` commands yourself.
+- Summaries are this project's reading of the authors' public work. Check the linked original before quoting it as theirs.
+
+## Learn more
+
+- [docs/contents.md](docs/contents.md): every skill reference file, the full snapshot table, and where each idea comes from
+- [docs/sync.md](docs/sync.md): CLI commands, sync options, scheduling and data sources
+- [04-supersession-and-sources.md](skills/poteto-playbook/references/04-supersession-and-sources.md): dated `@poteto` sources and resolved conflicts
+- [06-boris-cherny-workflow.md](skills/poteto-playbook/references/06-boris-cherny-workflow.md): Boris Cherny's retired and current habits, with sources
+
+## Attribution and license
+
+- Repository code and adapted skill suite: MIT License ([LICENSE](LICENSE)), copyright (c) 2026 wndi1130-dot.
+- Upstream concepts adapted from Lauren Tan's MIT-licensed [`cursor/plugins/pstack`](https://github.com/cursor/plugins/tree/main/pstack), public `@poteto` posts/articles, and Boris Cherny's public `@bcherny` posts and podcast interviews. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [04-supersession-and-sources.md](skills/poteto-playbook/references/04-supersession-and-sources.md), and [06-boris-cherny-workflow.md](skills/poteto-playbook/references/06-boris-cherny-workflow.md).
+
+<sub>Made by [Gwijebi](https://wndi1130-dot.github.io/).</sub>
